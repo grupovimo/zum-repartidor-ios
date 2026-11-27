@@ -20,8 +20,8 @@ struct Deslizador: View {
                 Capsule().fill(Color.mostaza)
                 Capsule().fill(Color.chocolate.opacity(0.12))
                     .frame(width: 58 + corrimiento + 6)
-                Text(cargando ? "Conectando…" : texto)
-                    .font(.nunito(18, .w900))
+                Text(verbatim: rotulo)
+                    .font(Font.nunito(18, .w900))
                     .foregroundStyle(Color.chocolate)
                     .frame(maxWidth: .infinity)
                     .opacity(1 - avance * 1.4)
@@ -48,6 +48,8 @@ struct Deslizador: View {
         .accessibilityHint("Tocá dos veces para conectarte")
         .accessibilityAction { if activo { Haptico.fuerte(); alLlegar() } }
     }
+
+    private var rotulo: String { cargando ? "Conectando…" : texto }
 
     private var bola: some View {
         ZStack {
