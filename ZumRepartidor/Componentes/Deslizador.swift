@@ -14,26 +14,7 @@ struct Deslizador: View {
 
     var body: some View {
         GeometryReader { geo in
-            let maximo = max(geo.size.width - 64, 1)
-            let avance = min(max(corrimiento / maximo, 0), 1)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.mostaza)
-                Capsule().fill(Color.chocolate.opacity(0.12))
-                    .frame(width: 58 + corrimiento + 6)
-                Text(verbatim: rotulo)
-                    .font(Font.nunito(18, .w900))
-                    .foregroundStyle(Color.chocolate)
-                    .frame(maxWidth: .infinity)
-                    .opacity(1 - avance * 1.4)
-                flechas
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, 20)
-                    .opacity(0.5 * (1 - avance * 2))
-                bola
-                    .offset(x: corrimiento)
-                    .gesture(arrastre(maximo))
-            }
-            .padding(6)
+            pista(maximo: max(geo.size.width - 64, 1))
         }
         .frame(height: 64)
         .opacity(activo ? 1 : 0.5)
@@ -47,6 +28,34 @@ struct Deslizador: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Tocá dos veces para conectarte")
         .accessibilityAction { if activo { Haptico.fuerte(); alLlegar() } }
+    }
+
+    private func pista(maximo: CGFloat) -> some View {
+        let avance: Double = Double(min(max(corrimiento / maximo, 0), 1))
+        let verTexto: Double = 1 - avance * 1.4
+        let verFlechas: Double = 0.5 * (1 - avance * 2)
+        let relleno: CGFloat = 64 + corrimiento
+        return ZStack(alignment: .leading) {
+            Capsule().fill(Color.mostaza)
+            Capsule().fill(Color.chocolate.opacity(0.12)).frame(width: relleno)
+            etiqueta.opacity(verTexto)
+            flechas
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 20)
+                .opacity(verFlechas)
+            bola
+                .offset(x: corrimiento)
+                .gesture(arrastre(maximo))
+        }
+        .padding(6)
+    }
+
+    private var etiqueta: some View {
+        let fuente: Font = .nunito(18, .w900)
+        return Text(verbatim: rotulo)
+            .font(fuente)
+            .foregroundStyle(Color.chocolate)
+            .frame(maxWidth: .infinity)
     }
 
     private var rotulo: String { cargando ? "Conectando…" : texto }
