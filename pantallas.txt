@@ -1,0 +1,21 @@
+# nombre de cada pantalla para capturar.sh (ver Arranque en App/ZumRepartidorApp.swift).
+conectarse
+buscando
+tranquilo
+pedido
+ir-al-local
+retirar
+ir-al-cliente
+chat
+llamada
+entregar
+sin-codigo
+entregado
+ganancias
+perfil
+papel
+moto
+notificaciones
+desconectar
+probar
+sin-conexion
