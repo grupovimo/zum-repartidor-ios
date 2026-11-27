@@ -35,7 +35,7 @@ extension Font {
 }
 
 extension UIFont {
-    static func nunito(_ tamano: CGFloat, _ peso: Peso = .w900) -> UIFont {
+    static func nunitoUI(_ tamano: CGFloat, _ peso: Peso = .w900) -> UIFont {
         UIFont(name: peso.titulo, size: tamano) ?? .systemFont(ofSize: tamano, weight: peso.sistema)
     }
 }
@@ -64,7 +64,7 @@ struct Titulo: View {
     }
 
     var body: some View {
-        EtiquetaTitulo(texto: texto, fuente: .nunito(tamano, .w900), color: UIColor(color),
+        EtiquetaTitulo(texto: texto, fuente: .nunitoUI(tamano, .w900), color: UIColor(color),
                        interlineado: 1.05, tracking: -0.02 * tamano, centrado: centrado)
             .frame(maxWidth: .infinity, alignment: centrado ? .center : .leading)
             .accessibilityElement()
