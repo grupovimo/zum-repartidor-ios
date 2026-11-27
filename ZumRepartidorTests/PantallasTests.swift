@@ -184,6 +184,26 @@ final class PantallasTests: XCTestCase {
         XCTAssertEqual(e.fase, .alLocal(pedido))
     }
 
+    /// La barra de pestañas no tapa el final de ninguna pestaña: cada una recibe abajo el lugar de la barra.
+    func testLaBarraNoTapaElFinal() {
+        RegistroSafeArea.inferior = [:]
+        let e = estadoDeMuestra()
+        XCTAssertTrue(e.fase.libre)
+        let escena = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let v = escena.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 812))
+        let host = UIHostingController(rootView: Raiz().environment(e))
+        v.rootViewController = host
+        v.makeKeyAndVisible()
+        ventana = v
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        let base = v.safeAreaInsets.bottom
+        for clave in ["turno", "ganancias", "perfil"] {
+            let medido = RegistroSafeArea.inferior[clave]
+            XCTAssertNotNil(medido, "no se midió \(clave)")
+            XCTAssertGreaterThanOrEqual(medido ?? 0, base + 44, "la barra tapa el final de \(clave)")
+        }
+    }
+
     /// Letra grande (el tope de la app): las pantallas se dibujan igual.
     func testLetraGrande() {
         montar(Raiz().dynamicTypeSize(.xLarge))

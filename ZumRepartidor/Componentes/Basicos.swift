@@ -134,16 +134,17 @@ extension View {
     }
 }
 
-/// .hoja de noche: la hoja de abajo con su manija.
+/// .hoja de noche: la hoja fija de abajo, a la medida de su contenido. Sin manija: no se arrastra, así que no la
+/// promete (las que se arrastran son `HojaArrastrable`).
 struct Hoja<Contenido: View>: View {
     var abajo: CGFloat = 34
     @ViewBuilder var contenido: Contenido
 
     var body: some View {
         VStack(spacing: 0) {
-            Capsule().fill(Color.linea).frame(width: 40, height: 5).padding(.top, 10).padding(.bottom, 14)
             contenido
         }
+        .padding(.top, 22)
         .padding(.horizontal, 20)
         .padding(.bottom, abajo)
         .frame(maxWidth: .infinity)
@@ -153,6 +154,83 @@ struct Hoja<Contenido: View>: View {
                 .shadow(color: .black.opacity(0.6), radius: 20, y: -6)
                 .ignoresSafeArea(edges: .bottom)
         )
+    }
+}
+
+/// La hoja de abajo de la navegación, arrastrable de verdad: compacta (lo esencial y los botones) o abierta (el resto).
+/// Se arrastra desde la manija o la cabecera, con resorte; tocar la manija alterna. El mapa sigue arriba.
+struct HojaArrastrable<Fija: View, Resto: View, Pie: View>: View {
+    @Binding var abierta: Bool
+    var altoMaximoResto: CGFloat = 320
+    @ViewBuilder var fija: () -> Fija
+    @ViewBuilder var resto: () -> Resto
+    @ViewBuilder var pie: () -> Pie
+    @State private var altoResto: CGFloat = 0
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.86)))
+    private var arrastre: CGFloat = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            cabecera
+            ScrollView {
+                resto()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { altoResto = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDisabled(!abierta || altoResto <= altoMaximoResto)
+            .frame(height: visible)
+            .clipped()
+            .accessibilityHidden(!abierta)
+            pie()
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+                .fill(Color.sup)
+                .shadow(color: .black.opacity(0.6), radius: 20, y: -6)
+                .ignoresSafeArea(edges: .bottom)
+        )
+    }
+
+    private var cabecera: some View {
+        VStack(spacing: 0) {
+            Button(action: alternar) {
+                Capsule().fill(Color.linea).frame(width: 40, height: 5)
+                    .frame(maxWidth: .infinity, minHeight: 29)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(abierta ? "Achicar la hoja" : "Ver más detalle")
+            fija()
+        }
+        .contentShape(Rectangle())
+        .gesture(arrastrar)
+    }
+
+    private var tope: CGFloat { min(altoResto, altoMaximoResto) }
+
+    /// Cuánto del resto se ve: lo de la altura elegida más lo que se está arrastrando (para arriba abre).
+    private var visible: CGFloat {
+        let base: CGFloat = abierta ? tope : 0
+        return min(max(0, base - arrastre), tope)
+    }
+
+    private var arrastrar: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .updating($arrastre) { v, s, _ in s = v.translation.height }
+            .onEnded { v in
+                let fin = v.predictedEndTranslation.height
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                    if fin < -40 { abierta = true } else if fin > 40 { abierta = false }
+                }
+            }
+    }
+
+    private func alternar() {
+        Haptico.seleccion()
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { abierta.toggle() }
     }
 }
 

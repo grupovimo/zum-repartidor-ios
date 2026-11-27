@@ -136,11 +136,12 @@ struct Llegada: View {
     }
 }
 
-/// r03: la hoja del local.
+/// r03: la hoja del local. Compacta: el local, cuánto falta y «Llegué al local»; abierta suma lo que dice el local.
 struct HojaLocal: View {
     @Environment(Estado.self) private var estado
     let pedido: Pedido
     let progreso: Double
+    @State private var abierta = true
 
     static func estadoDelLocal(listo: Int, faltan: Int) -> String {
         guard listo > 0 else { return "El local ya tiene tu pedido listo." }
@@ -151,76 +152,98 @@ struct HojaLocal: View {
     var body: some View {
         let faltan = Int((Double(pedido.alLocal.minutos) * (1 - progreso)).rounded(.up))
         let listo = max(0, pedido.listoEnMinutos - 1 - Int(progreso * Double(pedido.alLocal.minutos)))
-        Hoja {
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    LogoLocal(local: pedido.local, lado: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(pedido.local.nombre).font(.nunito(19, .w900)).foregroundStyle(Color.texto)
-                        Text(pedido.local.direccion + " · pedido " + pedido.id).font(.sans(13.5, .w600)).foregroundStyle(Color.sec)
-                    }
-                    Spacer(minLength: 0)
-                    Llegada(minutos: faltan, abajo: progreso >= 1 ? "llegaste" : "llegás")
-                }
-                HStack(spacing: 10) {
-                    IconoVista(.reloj, tamano: 20).foregroundStyle(Color.mostaza)
-                    Text(HojaLocal.estadoDelLocal(listo: listo, faltan: faltan))
-                        .font(.sans(14, .w700)).foregroundStyle(Color.texto).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 12)
-                .casilla()
-                .padding(.top, 14)
-                HStack(spacing: 10) {
-                    BotonRedondo(.tel, lado: 56, etiqueta: "Llamar al local") { estado.abrir(.llamada(aLocal: true)) }
-                    BotonMostaza("Llegué al local", cargando: estado.ocupado) { Task { await estado.llegueAlLocal(pedido) } }
-                }
-                .padding(.top, 14)
+        HojaArrastrable(abierta: $abierta) {
+            cabecera(faltan: faltan)
+        } resto: {
+            aviso(listo: listo, faltan: faltan)
+        } pie: {
+            HStack(spacing: 10) {
+                BotonRedondo(.tel, lado: 56, etiqueta: "Llamar al local") { estado.abrir(.llamada(aLocal: true)) }
+                BotonMostaza("Llegué al local", cargando: estado.ocupado) { Task { await estado.llegueAlLocal(pedido) } }
             }
+            .padding(.top, 14)
         }
+    }
+
+    private func cabecera(faltan: Int) -> some View {
+        HStack(spacing: 12) {
+            LogoLocal(local: pedido.local, lado: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pedido.local.nombre).font(.nunito(19, .w900)).foregroundStyle(Color.texto)
+                Text(pedido.local.direccion + " · pedido " + pedido.id).font(.sans(13.5, .w600)).foregroundStyle(Color.sec)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Llegada(minutos: faltan, abajo: progreso >= 1 ? "llegaste" : "llegás")
+        }
+    }
+
+    private func aviso(listo: Int, faltan: Int) -> some View {
+        HStack(spacing: 10) {
+            IconoVista(.reloj, tamano: 20).foregroundStyle(Color.mostaza)
+            Text(HojaLocal.estadoDelLocal(listo: listo, faltan: faltan))
+                .font(.sans(14, .w700)).foregroundStyle(Color.texto).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .casilla()
+        .padding(.top, 14)
     }
 }
 
-/// r05: la hoja del cliente con la nota, el chat y la llamada.
+/// r05: la hoja del cliente. Compacta: quién, cuándo y los botones; abierta suma la nota del cliente.
 struct HojaCliente: View {
     @Environment(Estado.self) private var estado
     let pedido: Pedido
     let progreso: Double
+    @State private var abierta = true
 
     var body: some View {
         let faltan = Int((Double(pedido.alCliente.minutos) * (1 - progreso)).rounded(.up))
         let hora = Fecha.hora(estado.reloj().addingTimeInterval(Double(max(faltan, 0)) * 60))
-        let nuevos = estado.mensajes.filter { !$0.mio && $0.id != "nota" }.count
-        Hoja {
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Avatar(nombre: pedido.cliente.nombre, lado: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(pedido.cliente.nombre).font(.nunito(19, .w900)).foregroundStyle(Color.texto)
-                        Text(pedido.cliente.direccionCompleta).font(.sans(13.5, .w600)).foregroundStyle(Color.sec).lineLimit(2).minimumScaleFactor(0.85)
-                    }
-                    Spacer(minLength: 0)
-                    Llegada(minutos: faltan, abajo: hora)
-                }
-                if let nota = pedido.cliente.nota {
-                    HStack(alignment: .top, spacing: 10) {
-                        IconoVista(.charla, tamano: 20).foregroundStyle(Color.mostaza)
-                        Text("«" + nota + "»").font(.sans(14.5, .w700)).foregroundStyle(Color.notaTexto).lineSpacing(1.5)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 12)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.mostaza.opacity(0.14)))
-                    .padding(.top, 14)
-                    .accessibilityLabel("Nota de " + pedido.cliente.nombre + ": " + nota)
-                }
-                HStack(spacing: 10) {
-                    BotonRedondo(.charla, lado: 56, etiqueta: "Escribirle a " + pedido.cliente.nombre, insignia: nuevos > 0) { estado.abrir(.chat) }
-                    BotonRedondo(.tel, lado: 56, etiqueta: "Llamar a " + pedido.cliente.nombre) { estado.abrir(.llamada(aLocal: false)) }
-                    BotonMostaza("Llegué", cargando: estado.ocupado) { Task { await estado.llegueAlCliente(pedido) } }
-                }
-                .padding(.top, 14)
-            }
+        HojaArrastrable(abierta: $abierta) {
+            cabecera(faltan: faltan, hora: hora)
+        } resto: {
+            if let nota = pedido.cliente.nota { notaVista(nota) }
+        } pie: {
+            botones
         }
+    }
+
+    private func cabecera(faltan: Int, hora: String) -> some View {
+        HStack(spacing: 12) {
+            Avatar(nombre: pedido.cliente.nombre, lado: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pedido.cliente.nombre).font(.nunito(19, .w900)).foregroundStyle(Color.texto)
+                Text(pedido.cliente.direccionCompleta).font(.sans(13.5, .w600)).foregroundStyle(Color.sec)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Llegada(minutos: faltan, abajo: hora)
+        }
+    }
+
+    private func notaVista(_ nota: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            IconoVista(.charla, tamano: 20).foregroundStyle(Color.mostaza)
+            Text("«" + nota + "»").font(.sans(14.5, .w700)).foregroundStyle(Color.notaTexto).lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.mostaza.opacity(0.14)))
+        .padding(.top, 14)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Nota de " + pedido.cliente.nombre + ": " + nota)
+    }
+
+    private var botones: some View {
+        let nuevos = estado.mensajes.filter { !$0.mio && $0.id != "nota" }.count
+        return HStack(spacing: 10) {
+            BotonRedondo(.charla, lado: 56, etiqueta: "Escribirle a " + pedido.cliente.nombre, insignia: nuevos > 0) { estado.abrir(.chat) }
+            BotonRedondo(.tel, lado: 56, etiqueta: "Llamar a " + pedido.cliente.nombre) { estado.abrir(.llamada(aLocal: false)) }
+            BotonMostaza("Llegué", cargando: estado.ocupado) { Task { await estado.llegueAlCliente(pedido) } }
+        }
+        .padding(.top, 14)
     }
 }

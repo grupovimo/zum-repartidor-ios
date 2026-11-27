@@ -28,12 +28,15 @@ struct Raiz: View {
         ZStack {
             Color.fondo.ignoresSafeArea()
             TurnoPantalla()
+                .medirSafeAreaInferior("turno")
                 .opacity(estado.pestana == .turno ? 1 : 0)
                 .allowsHitTesting(estado.pestana == .turno)
             GananciasPantalla()
+                .medirSafeAreaInferior("ganancias")
                 .opacity(estado.pestana == .ganancias ? 1 : 0)
                 .allowsHitTesting(estado.pestana == .ganancias)
             PerfilPantalla()
+                .medirSafeAreaInferior("perfil")
                 .opacity(estado.pestana == .perfil ? 1 : 0)
                 .allowsHitTesting(estado.pestana == .perfil)
         }
@@ -42,6 +45,7 @@ struct Raiz: View {
                 BarraPestanas().transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .defaultScrollAnchor(Arranque.alFinal ? .bottom : nil)
         .animation(.easeInOut(duration: 0.25), value: estado.fase.libre)
         .onChange(of: estado.fase.libre) { _, libre in
             if !libre { estado.pestana = .turno }
@@ -101,6 +105,9 @@ enum Arranque {
         return p?.isEmpty == true ? nil : p
     }
 
+    /// `-alFinal YES`: las listas arrancan abajo de todo (para capturar el final de cada pantalla).
+    static var alFinal: Bool { ProcessInfo.processInfo.arguments.contains("-alFinal") }
+
     @MainActor
     static func abrir(en e: Estado) async {
         guard let p = pantalla else { return }
@@ -156,5 +163,17 @@ enum Arranque {
             e.abrir(.desconectar)
         default: break
         }
+    }
+}
+
+/// Cuánto safe area inferior recibe cada pestaña (lo leen los tests de humo).
+@MainActor
+enum RegistroSafeArea {
+    static var inferior: [String: CGFloat] = [:]
+}
+
+extension View {
+    func medirSafeAreaInferior(_ clave: String) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { RegistroSafeArea.inferior[clave] = $0 }
     }
 }
