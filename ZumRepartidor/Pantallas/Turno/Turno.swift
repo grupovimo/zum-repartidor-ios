@@ -150,7 +150,7 @@ struct CifrasDeHoy: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(valor).font(.nunito(19, .w900)).foregroundStyle(Color.texto).contentTransition(.numericText())
                 .lineLimit(1).minimumScaleFactor(0.7)
-            Text(rotulo).font(.sans(12, .w700, .caption)).foregroundStyle(Color.sec)
+            Text(rotulo).font(.sans(12, .w700, .caption)).foregroundStyle(Color.sec).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 10)

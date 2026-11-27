@@ -125,21 +125,27 @@ enum Arranque {
             e.conectadoDesde = Date().addingTimeInterval(-6 * 60)
             e.fase = .ofrecido(pedido)
         case "ir-al-local":
+            e.conectadoDesde = Date().addingTimeInterval(-9 * 60)
+            e.fase = .ofrecido(pedido)
             await e.aceptar(pedido)
         case "retirar":
+            e.fase = .ofrecido(pedido)
             await e.aceptar(pedido)
             e.fase = .retirando(pedido)
         case "ir-al-cliente", "chat", "llamada":
+            e.fase = .ofrecido(pedido)
             await e.aceptar(pedido)
             e.fase = .alCliente(pedido)
             e.progreso = 0.12
             if p == "chat" { e.abrir(.chat) }
             if p == "llamada" { e.abrir(.llamada(aLocal: false)) }
         case "entregar", "sin-codigo":
+            e.fase = .ofrecido(pedido)
             await e.aceptar(pedido)
             e.fase = .entregando(pedido)
             if p == "sin-codigo" { e.abrir(.sinCodigo) }
         case "entregado":
+            e.fase = .ofrecido(pedido)
             await e.aceptar(pedido)
             e.fase = .entregando(pedido)
             _ = await e.entregar(pedido, codigo: pedido.cliente.codigo)

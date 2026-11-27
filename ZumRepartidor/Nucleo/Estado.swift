@@ -301,12 +301,14 @@ final class Estado {
 
     // MARK: - Viaje
 
+    /// Acepta el pedido ofrecido. Si mientras tanto venció o se rechazó, no hace nada.
     func aceptar(_ p: Pedido) async {
-        guard !ocupado else { return }
+        guard !ocupado, fase == .ofrecido(p) else { return }
         ocupado = true
         defer { ocupado = false }
         do {
             try await datos.aceptar(p.id)
+            guard fase == .ofrecido(p) else { return }
             Haptico.fuerte()
             mensajes = p.cliente.nota.map { [Mensaje(id: "nota", mio: false, texto: $0, fecha: reloj().addingTimeInterval(-240))] } ?? []
             progreso = 0
@@ -316,33 +318,38 @@ final class Estado {
         }
     }
 
+    /// Rechaza (o deja vencer) el pedido ofrecido. Sólo vale mientras está ofrecido y no se está aceptando.
     func rechazar(_ p: Pedido, vencido: Bool = false) async {
-        do { try await datos.rechazar(p.id) } catch { enLinea = false }
+        guard !ocupado, fase == .ofrecido(p) else { return }
         if vencido { Haptico.aviso() } else { Haptico.firme() }
         avisar(vencido ? ErrorZum.pedidoVencido.texto : "Listo. Seguimos buscando cerca tuyo.", .info)
         withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) { fase = .buscando }
         buscar(demora: 1.5)
+        // El aviso al servidor va después: la pantalla ya cambió y no se puede aceptar en el medio.
+        do { try await datos.rechazar(p.id) } catch { enLinea = false }
     }
 
     func llegueAlLocal(_ p: Pedido) async {
-        await paso(p, accion: { try await self.datos.llegueAlLocal(p.id) }, siguiente: .retirando(p))
+        await paso(desde: .alLocal(p), accion: { try await self.datos.llegueAlLocal(p.id) }, siguiente: .retirando(p))
     }
 
     func retirado(_ p: Pedido) async {
-        progreso = 0
-        await paso(p, accion: { try await self.datos.retirado(p.id) }, siguiente: .alCliente(p))
+        await paso(desde: .retirando(p), accion: { try await self.datos.retirado(p.id) }, siguiente: .alCliente(p))
     }
 
     func llegueAlCliente(_ p: Pedido) async {
-        await paso(p, accion: { try await self.datos.llegueAlCliente(p.id) }, siguiente: .entregando(p))
+        await paso(desde: .alCliente(p), accion: { try await self.datos.llegueAlCliente(p.id) }, siguiente: .entregando(p))
     }
 
-    private func paso(_ p: Pedido, accion: () async throws -> Void, siguiente: Fase) async {
-        guard !ocupado else { return }
+    /// Avanza un paso del viaje sólo desde la fase esperada (dos toques seguidos no saltan dos pasos).
+    private func paso(desde: Fase, accion: () async throws -> Void, siguiente: Fase) async {
+        guard !ocupado, fase == desde else { return }
         ocupado = true
         defer { ocupado = false }
         do {
             try await accion()
+            guard fase == desde else { return }
+            progreso = 0
             Haptico.fuerte()
             withAnimation(.spring(response: 0.5, dampingFraction: 0.88)) { fase = siguiente }
         } catch {
@@ -352,11 +359,13 @@ final class Estado {
 
     /// Cierra la entrega. Devuelve el error para que la pantalla del código lo muestre.
     func entregar(_ p: Pedido, codigo: String) async -> ErrorZum? {
-        guard !ocupado else { return nil }
+        guard !ocupado, fase == .entregando(p) else { return nil }
+        guard codigo.count == 4, codigo.allSatisfy(\.isNumber) else { Haptico.error(); return .codigoIncorrecto(intentos: 0) }
         ocupado = true
         defer { ocupado = false }
         do {
             let v = try await datos.entregar(p.id, codigo: codigo)
+            guard fase == .entregando(p) else { return nil }
             if !panel.viajes.contains(where: { $0.id == v.id }) { panel.viajes.insert(v, at: 0) }
             Haptico.entregado()
             withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { fase = .entregado(p, v) }
@@ -372,6 +381,7 @@ final class Estado {
     }
 
     func seguirConectado() {
+        guard case .entregado = fase else { return }
         Haptico.firme()
         withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) { fase = .buscando }
         buscar(demora: 0.5)

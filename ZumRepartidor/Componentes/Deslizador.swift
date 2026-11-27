@@ -45,6 +45,7 @@ struct Deslizador: View {
         .accessibilityElement()
         .accessibilityLabel(texto)
         .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Tocá dos veces para conectarte")
         .accessibilityAction { if activo { Haptico.fuerte(); alLlegar() } }
     }
 

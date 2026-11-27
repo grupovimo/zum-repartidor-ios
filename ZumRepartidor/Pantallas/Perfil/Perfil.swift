@@ -22,9 +22,10 @@ struct PerfilPantalla: View {
                 }
                 .padding(.top, 18)
                 .accessibilityElement(children: .combine)
-                HStack(spacing: 8) {
-                    if let c = r.cadeteDe { chip(.tienda, "Cadete de " + c, on: !red) { elegir(false) } }
-                    chip(.grupo, "Red zum", on: red) { elegir(true) }
+                // Con letra grande, los chips van uno abajo del otro.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { chips }
+                    VStack(alignment: .leading, spacing: 8) { chips }
                 }
                 .padding(.top, 14)
                 Text("Tus papeles").rotulo().padding(.top, 22)
@@ -49,6 +50,11 @@ struct PerfilPantalla: View {
         return puntaje + " · " + viajes + " viajes desde " + r.desde
     }
 
+    @ViewBuilder private var chips: some View {
+        if let c = estado.repartidor.cadeteDe { chip(.tienda, "Cadete de " + c, on: !red) { elegir(false) } }
+        chip(.grupo, "Red zum", on: red) { elegir(true) }
+    }
+
     private func elegir(_ aRed: Bool) {
         guard aRed != red else { return }
         Haptico.seleccion()
@@ -60,7 +66,7 @@ struct PerfilPantalla: View {
         Button(action: accion) {
             HStack(spacing: 6) {
                 IconoVista(icono, tamano: 16)
-                Text(texto).font(.sans(13.5, .w700)).lineLimit(1)
+                Text(texto).font(.sans(13.5, .w700)).lineLimit(1).fixedSize()
             }
             .foregroundStyle(on ? Color.fondo : Color.texto)
             .padding(.horizontal, 14).frame(height: 34)

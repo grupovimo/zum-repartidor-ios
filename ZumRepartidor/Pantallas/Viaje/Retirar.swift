@@ -44,6 +44,7 @@ struct RetirarPantalla: View {
     }
 
     private func volver() {
+        guard !estado.ocupado else { return }
         Haptico.tocar()
         estado.progreso = 1
         withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { estado.fase = .alLocal(pedido) }

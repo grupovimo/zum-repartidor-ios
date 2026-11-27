@@ -109,12 +109,14 @@ struct EntregarPantalla: View {
         } else {
             error = e.texto
         }
+        if let error { UIAccessibility.post(notification: .announcement, argument: error) }
         withAnimation(.linear(duration: 0.45)) { temblor += 1 }
         try? await Task.sleep(for: .milliseconds(450))
         withAnimation(.easeOut(duration: 0.2)) { digitos = [] }
     }
 
     private func volver() {
+        guard !estado.ocupado else { return }
         Haptico.tocar()
         estado.progreso = 1
         withAnimation(.spring(response: 0.45, dampingFraction: 0.9)) { estado.fase = .alCliente(pedido) }

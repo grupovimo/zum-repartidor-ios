@@ -26,7 +26,11 @@ struct PedidoNuevo: View {
             Hoja(abajo: 20) { contenido }
                 .offset(y: entro ? 0 : 420)
         }
-        .onAppear { withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { entro = true } }
+        .onAppear {
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { entro = true }
+            UIAccessibility.post(notification: .announcement,
+                                 argument: "Pedido nuevo. Ganás " + Formato.plata(pedido.ganancia) + ". Retirás en " + pedido.local.nombre)
+        }
         .task { await cuentaRegresiva() }
     }
 
@@ -62,10 +66,11 @@ struct PedidoNuevo: View {
             try? await Task.sleep(for: .seconds(1))
             if Task.isCancelled { return }
             guard estado.fase == .ofrecido(pedido) else { return }
-            withAnimation(.linear(duration: 1)) { restante -= 1 }
+            if estado.ocupado { continue } // aceptando: el tiempo se congela
+            withAnimation(.linear(duration: 1)) { restante = max(0, restante - 1) }
             if restante <= 5 && restante > 0 { UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 1) }
         }
-        if estado.fase == .ofrecido(pedido) { await estado.rechazar(pedido, vencido: true) }
+        if !Task.isCancelled && estado.fase == .ofrecido(pedido) { await estado.rechazar(pedido, vencido: true) }
     }
 }
 
@@ -177,7 +182,7 @@ struct DatosDelViaje: View {
     private func dato(_ valor: String, _ rotulo: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(valor).font(.nunito(16, .w900)).foregroundStyle(Color.texto).lineLimit(1).minimumScaleFactor(0.8)
-            Text(rotulo).font(.sans(12, .w700, .caption)).foregroundStyle(Color.sec).lineLimit(1)
+            Text(rotulo).font(.sans(12, .w700, .caption)).foregroundStyle(Color.sec).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 11).padding(.vertical, 9)

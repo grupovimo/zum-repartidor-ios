@@ -42,6 +42,7 @@ struct NavegacionPantalla: View {
             guard let nueva, nueva != ultimaIndicacion else { return }
             ultimaIndicacion = nueva
             if nueva.giro == .llegada { Haptico.exito() } else { Haptico.firme() }
+            UIAccessibility.post(notification: .announcement, argument: nueva.texto)
         }
     }
 
@@ -196,7 +197,7 @@ struct HojaCliente: View {
                     Avatar(nombre: pedido.cliente.nombre, lado: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(pedido.cliente.nombre).font(.nunito(19, .w900)).foregroundStyle(Color.texto)
-                        Text(pedido.cliente.direccionCompleta).font(.sans(13.5, .w600)).foregroundStyle(Color.sec).lineLimit(1)
+                        Text(pedido.cliente.direccionCompleta).font(.sans(13.5, .w600)).foregroundStyle(Color.sec).lineLimit(2).minimumScaleFactor(0.85)
                     }
                     Spacer(minLength: 0)
                     Llegada(minutos: faltan, abajo: hora)

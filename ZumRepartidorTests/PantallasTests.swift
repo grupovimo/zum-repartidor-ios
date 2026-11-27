@@ -123,6 +123,77 @@ final class PantallasTests: XCTestCase {
         XCTAssertEqual(e.fase, .desconectado)
     }
 
+    /// El pedido vence: vuelve a buscar, avisa y ya no se puede aceptar (ni aunque llegue un toque tarde).
+    func testPedidoVencido() async {
+        let e = estadoDeMuestra()
+        await e.conectar()
+        await esperar({ e.fase.clave == "ofrecido" })
+        guard let p = e.fase.pedido else { return XCTFail("no entró el pedido") }
+        await e.rechazar(p, vencido: true)
+        XCTAssertEqual(e.fase, .buscando)
+        XCTAssertEqual(e.aviso?.texto, ErrorZum.pedidoVencido.texto)
+        await e.aceptar(p)
+        XCTAssertEqual(e.fase, .buscando, "un pedido vencido no se puede aceptar")
+        await e.rechazar(p, vencido: true)
+        XCTAssertEqual(e.fase, .buscando)
+        await e.desconectar()
+    }
+
+    /// Código equivocado tres veces, con letras o corto: nunca cierra la entrega; el bueno sí.
+    func testCodigoEquivocado() async {
+        let e = estadoDeMuestra()
+        e.fase = .ofrecido(pedido)
+        await e.aceptar(pedido)
+        await e.llegueAlLocal(pedido)
+        await e.retirado(pedido)
+        await e.llegueAlCliente(pedido)
+        XCTAssertEqual(e.fase, .entregando(pedido))
+        for i in 1...3 {
+            let r = await e.entregar(pedido, codigo: "000" + String(i))
+            XCTAssertEqual(r, .codigoIncorrecto(intentos: i))
+        }
+        let corto = await e.entregar(pedido, codigo: "48")
+        XCTAssertEqual(corto, .codigoIncorrecto(intentos: 0))
+        let letras = await e.entregar(pedido, codigo: "48a7")
+        XCTAssertEqual(letras, .codigoIncorrecto(intentos: 0))
+        XCTAssertEqual(e.fase, .entregando(pedido))
+        XCTAssertEqual(e.viajesDeHoy.count, 0)
+        let bien = await e.entregar(pedido, codigo: pedido.cliente.codigo)
+        XCTAssertNil(bien)
+        XCTAssertEqual(e.viajesDeHoy.count, 1)
+        // Un segundo toque en «Entregar» no suma otro viaje.
+        _ = await e.entregar(pedido, codigo: pedido.cliente.codigo)
+        XCTAssertEqual(e.viajesDeHoy.count, 1)
+    }
+
+    /// Los pasos sólo avanzan desde la fase que corresponde: un toque viejo no salta etapas.
+    func testPasosFueraDeOrden() async {
+        let e = estadoDeMuestra()
+        await e.aceptar(pedido)
+        XCTAssertEqual(e.fase, .desconectado, "no se acepta lo que no se ofreció")
+        e.fase = .ofrecido(pedido)
+        await e.aceptar(pedido)
+        await e.llegueAlCliente(pedido)
+        XCTAssertEqual(e.fase, .alLocal(pedido))
+        await e.retirado(pedido)
+        XCTAssertEqual(e.fase, .alLocal(pedido))
+        let r = await e.entregar(pedido, codigo: pedido.cliente.codigo)
+        XCTAssertNil(r)
+        XCTAssertEqual(e.fase, .alLocal(pedido))
+        e.seguirConectado()
+        XCTAssertEqual(e.fase, .alLocal(pedido))
+    }
+
+    /// Letra grande (el tope de la app): las pantallas se dibujan igual.
+    func testLetraGrande() {
+        montar(Raiz().dynamicTypeSize(.xLarge))
+        let e = estadoDeMuestra()
+        e.fase = .ofrecido(pedido)
+        montar(TurnoPantalla().dynamicTypeSize(.xLarge), estado: e)
+        montar(PerfilPantalla().dynamicTypeSize(.xLarge))
+        montar(GananciasPantalla().dynamicTypeSize(.xLarge))
+    }
+
     func testSinPedidosYSinConexion() async {
         let e = estadoDeMuestra()
         await e.probarSinPedidos(true)
